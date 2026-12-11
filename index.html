@@ -83,7 +83,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 8px
 <div class="api"><i></i>API conectada · datos simulados</div></aside>
 <main>
 <div class="top"><h1 id="ttl"></h1>
-<div class="who"><span id="who"></span><button class="btn" id="sim">Simular lectura</button><button class="btn" id="out">Salir</button></div></div>
+<div class="who"><span id="who"></span><button class="btn" id="sim">Simular lectura</button><button class="btn" id="rst">Reiniciar</button><button class="btn" id="out">Salir</button></div></div>
 <div class="kp" id="kp"></div><div id="view"></div>
 </main></div>
 
@@ -102,6 +102,8 @@ const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOStr
 const mins=h=>+h.slice(0,2)*60+ +h.slice(3,5),nowM=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
 let rs=[{id:1,esp:'411',fecha:today(),hi:'14:00',hf:'16:00',quien:'Semillero de investigación'}],rsId=2,msg='';
 const res=o=>rs.find(r=>r.esp===o.id&&r.fecha===today()&&mins(r.hi)<=nowM()&&nowM()<mins(r.hf));
+const rhoy=o=>rs.filter(r=>r.esp===o.id&&r.fecha===today()).sort((a,b)=>a.hi.localeCompare(b.hi));
+const rcard=()=>{const l=rs.filter(r=>r.fecha===today()).sort((a,b)=>a.hi.localeCompare(b.hi));return `<div class="pn"><h3>Reservas de hoy</h3><ul class="av">${l.length?l.map(r=>`<li><b>${rooms[r.esp].name}</b> · ${r.hi} a ${r.hf}<div class="t">${r.quien}</div></li>`).join(''):'<li class="mut">No hay reservas para hoy.</li>'}</ul></div>`};
 function addLog(t){log.unshift({t:hm(),x:t});log=log.slice(0,30)}
 function turnOff(o,by){if(o.st==='off')return;o.st='off';o.cd=null;offs++;addLog(o.name+' apagado ('+by+')')}
 function calc(o){if(o.st==='off')return;const ac=o.id==='Aires del pasillo';if(ac)o.mv=all().some(r=>r.f===4&&r!==o&&r.mv&&r.st!=='off');o.st=ac?(o.mv?'uso':'inn'):((o.cls||res(o))?'uso':(o.mv?'occ':'inn'));if(o.ex&&o.st==='inn')o.st='uso';if(o.st!=='inn')o.cd=null}
@@ -109,14 +111,14 @@ function kpis(){const a=all(),t=a.reduce((s,o)=>s+kw(o),0),n=a.filter(o=>o.st===
 $('#kp').innerHTML=[[t.toFixed(1)+' kW','Consumo actual del edificio'],[n,'Espacios con consumo innecesario'],[offs,'Apagados hoy'],[(offs*0.8).toFixed(1)+' kWh','Ahorro estimado']].map(k=>`<div><b>${k[0]}</b><span>${k[1]}</span></div>`).join('')}
 function plan(){const d=F[floor];let h=`<div class="tabs">${[1,2,3,4].map(n=>`<button data-f="${n}" aria-pressed="${n==floor}">Piso ${n}</button>`).join('')}</div><div class="plan" style="--cols:${d.cols};--rows:${d.rows}">`;
 d.blocks.forEach(b=>h+=`<div class="blk ${b.na?'na':''}" style="grid-column:${b.c};grid-row:${b.r}">${b.t}</div>`);
-d.rooms.forEach(r=>{const o=rooms[r[0]];h+=`<button class="room ${sel===o.id?'sel':''}" data-st="${o.st}" data-id="${o.id}" style="grid-column:${r[1]};grid-row:${r[2]}"><b>${o.name}</b><small>${o.st==='off'?'Apagado':o.kw.toFixed(1)+' kW'}</small></button>`});
+d.rooms.forEach(r=>{const o=rooms[r[0]];h+=`<button class="room ${sel===o.id?'sel':''}" data-st="${o.st}" data-id="${o.id}" style="grid-column:${r[1]};grid-row:${r[2]}"><b>${o.name}</b><small>${o.st==='off'?'Apagado':o.kw.toFixed(1)+' kW'}</small>${rhoy(o).length?`<small><b>Reservado ${rhoy(o)[0].hi}–${rhoy(o)[0].hf}</b></small>`:''}</button>`});
 return h+`</div><div class="lgd">${Object.keys(L).map(k=>`<span data-st="${k}" style="background:none;border:0"><i style="background:currentColor;opacity:.25;border-color:currentColor"></i>${L[k]}</span>`).join('')}</div>`}
 function detail(){if(!sel)return `<div class="pn"><h3>Espacio seleccionado</h3><p class="mut">Elige un salón del plano para ver su estado y sus equipos.</p></div>`;
 const o=rooms[sel],on=o.st!=='off',sup=role==='sup';
 return `<div class="pn"><h3>${o.name}</h3><span class="chip" data-st="${o.st}">${L[o.st]}</span>
 <p class="mut" style="margin:10px 0 0">${sched(o)}${o.ex?' · con excepción':''}${res(o)?' · reservado ahora ('+res(o).quien+')':''}</p>
-<ul class="eq">${['Luces','Aire acondicionado','Equipos de cómputo'].map(e=>`<li><span>${e}</span><span class="mut">${on?'Encendido':'Apagado'}</span></li>`).join('')}<li><span>${o.id==='Aires del pasillo'?'Movimiento en el piso 4':'Sensor de movimiento'}</span><b>${on?(o.mv?'Sí':'No'):'—'}</b></li><li><span>Consumo</span><b>${kw(o).toFixed(1)} kW</b></li></ul>
-${o.st==='inn'?`<p class="note">Aviso enviado a seguridad: hay consumo sin movimiento. Seguridad decide si ordena el apagado.</p>`:''}${o.mv&&on&&o.st!=='occ'?`<p class="note">Hay movimiento: el apagado está bloqueado porque hay personas dentro.</p>`:''}${o.st==='occ'?`<p class="note">Hay movimiento: el apagado está bloqueado porque hay personas dentro.</p>`:''}<div class="acts"><button class="btn" id="dmv" ${on&&o.id!=='Aires del pasillo'?'':'disabled'}>Simular movimiento: ${o.mv?'sí':'no'}</button><button class="btn p" id="doff" ${sup&&on&&!o.mv?'':'disabled'}>Ordenar apagado</button><button class="btn" id="dex" ${sup?'':'disabled'}>${o.ex?'Quitar excepción':'Mantener encendido'}</button></div>
+<ul class="eq">${['Luces','Aire acondicionado','Equipos de cómputo'].map(e=>`<li><span>${e}</span><span class="mut">${on?'Encendido':'Apagado'}</span></li>`).join('')}<li><span>Reservas</span><span class="mut" style="text-align:right">${rs.filter(r=>r.esp===o.id).map(r=>r.fecha+' '+r.hi+'–'+r.hf).join(' · ')||'Ninguna'}</span></li><li><span>${o.id==='Aires del pasillo'?'Movimiento en el piso 4':'Sensor de movimiento'}</span><b>${on?(o.mv?'Sí':'No'):'—'}</b></li><li><span>Consumo</span><b>${kw(o).toFixed(1)} kW</b></li></ul>
+${o.st==='inn'?`<p class="note">Aviso enviado a seguridad: hay consumo sin movimiento. Seguridad decide si ordena el apagado.</p>`:''}${o.st==='off'&&rs.some(r=>r.esp===o.id&&r.fecha===today()&&mins(r.hf)>nowM())?`<p class="note">Este espacio tiene una reserva hoy y está apagado. El sistema solo apaga, así que hay que encenderlo en el sitio.</p>`:''}${o.mv&&on&&o.st!=='occ'?`<p class="note">Hay movimiento: el apagado está bloqueado porque hay personas dentro.</p>`:''}${o.st==='occ'?`<p class="note">Hay movimiento: el apagado está bloqueado porque hay personas dentro.</p>`:''}<div class="acts"><button class="btn" id="dmv" ${on&&o.id!=='Aires del pasillo'?'':'disabled'}>Simular movimiento: ${o.mv?'sí':'no'}</button><button class="btn" id="dsim" ${o.id==='Aires del pasillo'?'disabled':''}>Simular consumo sin movimiento</button><button class="btn p" id="doff" ${sup&&on&&!o.mv?'':'disabled'}>Ordenar apagado</button><button class="btn" id="dex" ${sup?'':'disabled'}>${o.ex?'Quitar excepción':'Mantener sin apagar'}</button></div>
 ${sup?'':'<p class="note">Tu rol es de consulta y no puede ordenar apagados.</p>'}</div>`}
 function avisos(){const l=all().filter(o=>o.st==='inn');return `<div class="pn"><h3>Avisos</h3><ul class="av">${l.length?l.map(o=>`<li>Consumo innecesario en <b>${o.name}</b><div class="t">${o.kw.toFixed(1)} kW fuera de horario y sin movimiento · pendiente de decisión de seguridad</div></li>`).join(''):'<li class="mut">Sin avisos. Todo el consumo coincide con el horario.</li>'}</ul></div>`}
 function rep(){const fl=[1,2,3,4].map(f=>[f,all().filter(o=>o.f===f).reduce((s,o)=>s+kw(o),0)]),m=Math.max(...fl.map(x=>x[1]),1);
@@ -130,7 +132,7 @@ const ht=`<div class="pn"><h3>Horario habitual y excepciones</h3><table><tr><th>
 return form+rt+ht}
 const T={panel:'Panel de estado',rep:'Reportes y avisos',ges:'Espacios, horarios y reservas'};
 function draw(){$('#ttl').textContent=T[view];$('#who').textContent=(role==='sup'?'Persona encargada':'Administración')+' · '+$('#u').value;kpis();
-$('#view').innerHTML=view==='panel'?`<div class="cols"><div>${plan()}</div><div>${detail()}${avisos()}</div></div>`:view==='rep'?rep()+avisos():ges();
+$('#view').innerHTML=view==='panel'?`<div class="cols"><div>${plan()}</div><div>${detail()}${avisos()}${rcard()}</div></div>`:view==='rep'?rep()+avisos():ges();
 document.querySelectorAll('.nv').forEach(b=>b.toggleAttribute('aria-current',b.dataset.v===view)||0);document.querySelectorAll('.nv').forEach(b=>b.dataset.v===view?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'))}
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
 if(t.dataset.r){role=t.dataset.r;document.querySelectorAll('.roles button').forEach(b=>b.setAttribute('aria-pressed',b===t))}
@@ -140,13 +142,15 @@ if(t.dataset.v){view=t.dataset.v;draw()}if(t.dataset.f){floor=+t.dataset.f;sel=n
 if(t.dataset.id){sel=t.dataset.id;draw()}
 if(t.id==='doff'&&!rooms[sel].mv){turnOff(rooms[sel],'ordenado por seguridad');draw()}
 if(t.id==='dmv'){const o=rooms[sel];o.mv=!o.mv;calc(o);calc(rooms['Aires del pasillo']);addLog('Sensor: '+(o.mv?'movimiento detectado':'sin movimiento')+' en '+o.name);draw()}
+if(t.id==='dsim'){const o=rooms[sel];o.cls=false;o.mv=false;o.cd=null;if(o.st==='off')o.st='uso';calc(o);addLog('Lectura simulada: consumo sin movimiento en '+o.name);draw()}
+if(t.id==='rst'){all().forEach(o=>{const i=INN.includes(o.id),f=OFF.includes(o.id),c=OCC.includes(o.id);o.st=i?'inn':f?'off':c?'occ':'uso';o.cls=!(i||f||c);o.mv=!(i||f);o.cd=null;o.ex=false});offs=0;log=[];sel=null;draw()}
 if(t.id==='radd'){const e=$('#r_e').value,f=$('#r_f').value,a=$('#r_a').value,b=$('#r_b').value,q=$('#r_q').value.trim();
 if(!f||!a||!b||!q)msg='Completa fecha, horas y solicitante.';else if(mins(b)<=mins(a))msg='La hora final debe ser mayor que la inicial.';else if(rs.some(r=>r.esp===e&&r.fecha===f&&mins(a)<mins(r.hf)&&mins(r.hi)<mins(b)))msg='Ese espacio ya está reservado en ese horario.';else{rs.push({id:rsId++,esp:e,fecha:f,hi:a,hf:b,quien:q});calc(rooms[e]);addLog('Reserva: '+rooms[e].name+' el '+f+' de '+a+' a '+b+' ('+q+')');msg='Reserva agregada.'}draw()}
 if(t.dataset.rd){rs=rs.filter(r=>r.id!=+t.dataset.rd);all().forEach(o=>calc(o));draw()}
 if(t.id==='dex'||t.dataset.ex){const o=rooms[t.dataset.ex||sel];o.ex=!o.ex;calc(o);addLog('Excepción '+(o.ex?'registrada':'retirada')+' en '+o.name);draw()}
 if(t.id==='auto'){auto=!auto;t.textContent='Apagado automático: '+(auto?'sí':'no');draw()}
-if(t.id==='sim'){const c=all().filter(o=>o.st==='uso'&&!o.ex&&o.id!=='Aires del pasillo');if(c.length){const o=c[Math.floor(Math.random()*c.length)];o.cls=false;o.mv=false;o.cd=null;calc(o);addLog('Detección: consumo innecesario en '+o.name)}draw()}});
-setInterval(()=>{if($('#app').style.display!=='grid')return;all().forEach(o=>{if(o.st!=='off')o.kw=+Math.max(.6,o.kw+(Math.random()-.5)*.2).toFixed(1);if(o.id==='Aires del pasillo')calc(o);if(auto&&o.st==='inn'&&!o.ex){o.cd=(o.cd==null?5:o.cd)-1;if(o.cd<=0)turnOff(o,'apagado automático tras preaviso')}else if(o.st!=='inn')o.cd=null});if(view!=='ges')draw()},4000);
+if(t.id==='sim'){const c=all().filter(o=>o.st!=='inn'&&!o.ex&&o.id!=='Aires del pasillo');if(c.length){const o=c[Math.floor(Math.random()*c.length)];o.cls=false;o.mv=false;o.cd=null;if(o.st==='off')o.st='uso';calc(o);addLog('Detección: consumo innecesario en '+o.name)}else addLog('Todos los espacios ya tienen consumo innecesario');draw()}});
+setInterval(()=>{if($('#app').style.display!=='grid')return;all().forEach(o=>{if(o.st!=='off')o.kw=+Math.max(.6,o.kw+(Math.random()-.5)*.2).toFixed(1);calc(o);if(auto&&o.st==='inn'&&!o.ex){o.cd=(o.cd==null?5:o.cd)-1;if(o.cd<=0)turnOff(o,'apagado automático tras preaviso')}else if(o.st!=='inn')o.cd=null});if(view!=='ges')draw()},4000);
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.h){const o=rooms[t.dataset.h];o[t.dataset.k]=t.value;addLog('Horario de '+o.name+': '+o.hi+' a '+o.hf)}});
 $('#pw').addEventListener('keydown',e=>{if(e.key==='Enter')$('#go').click()});
 </script></body></html>
